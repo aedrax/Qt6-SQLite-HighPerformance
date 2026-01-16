@@ -45,3 +45,10 @@ target_include_directories(Qt6SQLiteDemo PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/src/db
 )
+
+# Enable testing and add tests subdirectory
+option(BUILD_TESTS "Build tests" ON)
+if(BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
