@@ -14,7 +14,9 @@
 #include <QMessageBox>
 #include <QSqlTableModel>
 #include <QSqlError>
-#include <QDebug>
+#include <QLoggingCategory>
+
+Q_LOGGING_CATEGORY(lcMainWindow, "qt6sqlitedemo.mainwindow")
 
 MainWindow::MainWindow(DatabaseManager *dbManager, QWidget *parent)
     : QMainWindow(parent)
@@ -112,6 +114,14 @@ void MainWindow::setupUi()
 
 void MainWindow::setupModel()
 {
+    // Verify database connection is valid
+    if (!m_dbManager || !m_dbManager->database().isOpen()) {
+        qCCritical(lcMainWindow) << "Cannot setup model: database is not open";
+        showError(tr("Database Error"), 
+                  tr("Cannot display data: database connection is not available."));
+        return;
+    }
+
     // Create and configure QSqlTableModel
     m_model = new QSqlTableModel(this, m_dbManager->database());
     m_model->setTable("demo_data");
@@ -131,7 +141,12 @@ void MainWindow::setupModel()
     m_model->setSort(0, Qt::AscendingOrder);
     
     // Select data (lazy-loading handled by Qt automatically)
-    m_model->select();
+    if (!m_model->select()) {
+        QString errorMsg = m_model->lastError().text();
+        qCCritical(lcMainWindow) << "Failed to select data from model:" << errorMsg;
+        showError(tr("Database Error"), 
+                  tr("Failed to load data from database:\n%1").arg(errorMsg));
+    }
     
     // Set model on view
     m_tableView->setModel(m_model);
@@ -160,6 +175,11 @@ void MainWindow::onSearchTextChanged(const QString &text)
 
 void MainWindow::applyFilter(const QString &searchText)
 {
+    if (!m_model) {
+        qCWarning(lcMainWindow) << "Cannot apply filter: model is not initialized";
+        return;
+    }
+
     if (searchText.isEmpty()) {
         // Clear filter and show all records
         m_model->setFilter(QString());
@@ -175,21 +195,33 @@ void MainWindow::applyFilter(const QString &searchText)
         m_model->setFilter(filter);
     }
     
-    m_model->select();
+    if (!m_model->select()) {
+        QString errorMsg = m_model->lastError().text();
+        qCCritical(lcMainWindow) << "Failed to apply filter:" << errorMsg;
+        showError(tr("Filter Error"), 
+                  tr("Failed to apply search filter:\n%1").arg(errorMsg));
+    }
+    
     updateRecordCount();
 }
 
 void MainWindow::updateRecordCount()
 {
+    if (!m_dbManager) {
+        qCWarning(lcMainWindow) << "Cannot update record count: database manager is null";
+        m_statusLabel->setText(tr("Database not available"));
+        return;
+    }
+
     // Fetch all to get accurate count for display
     qint64 totalCount = m_dbManager->recordCount();
     
     // Get filtered count from model
     // Note: For large datasets, we show the model's current row count
     // which represents the filtered/loaded subset
-    int displayedCount = m_model->rowCount();
+    int displayedCount = m_model ? m_model->rowCount() : 0;
     
-    QString filterText = m_model->filter();
+    QString filterText = m_model ? m_model->filter() : QString();
     if (filterText.isEmpty()) {
         m_statusLabel->setText(tr("Total records: %1").arg(totalCount));
     } else {
@@ -203,6 +235,14 @@ void MainWindow::updateRecordCount()
 void MainWindow::onGenerateClicked()
 {
     if (m_generator && m_generator->isRunning()) {
+        qCDebug(lcMainWindow) << "Data generation already in progress";
+        return;
+    }
+    
+    if (!m_dbManager || !m_dbManager->database().isOpen()) {
+        qCCritical(lcMainWindow) << "Cannot generate data: database is not available";
+        showError(tr("Database Error"), 
+                  tr("Cannot generate data: database connection is not available."));
         return;
     }
     
@@ -226,6 +266,8 @@ void MainWindow::onGenerateClicked()
                 this, &MainWindow::onGenerationError);
     }
     
+    qCInfo(lcMainWindow) << "Starting data generation for 5 million records";
+    
     // Start generation with 5 million records
     m_generator->start(5000000);
 }
@@ -241,8 +283,16 @@ void MainWindow::onGenerationFinished(qint64 count)
     m_progressBar->setVisible(false);
     m_generateBtn->setEnabled(false);  // Keep disabled since data exists now
     
+    qCInfo(lcMainWindow) << "Data generation completed:" << count << "records created";
+    
     // Refresh the model to show new data
-    m_model->select();
+    if (m_model && !m_model->select()) {
+        QString errorMsg = m_model->lastError().text();
+        qCCritical(lcMainWindow) << "Failed to refresh model after generation:" << errorMsg;
+        showError(tr("Database Error"), 
+                  tr("Data was generated but failed to refresh display:\n%1").arg(errorMsg));
+    }
+    
     updateRecordCount();
     
     if (count > 0) {
@@ -255,12 +305,16 @@ void MainWindow::onGenerationError(const QString &error)
     m_progressBar->setVisible(false);
     m_generateBtn->setEnabled(true);
     
+    qCCritical(lcMainWindow) << "Data generation failed:" << error;
     showError(tr("Data Generation Error"), error);
     updateRecordCount();
 }
 
 void MainWindow::showError(const QString &title, const QString &message)
 {
+    // Log error to console for debugging
+    qCCritical(lcMainWindow) << title << ":" << message;
+    
+    // Display error dialog with details
     QMessageBox::critical(this, title, message);
-    qCritical() << title << ":" << message;
 }
