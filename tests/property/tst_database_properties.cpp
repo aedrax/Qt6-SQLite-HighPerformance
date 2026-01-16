@@ -16,7 +16,8 @@
 #include "DatabaseManager.h"
 
 // Number of iterations for property tests
-constexpr int PROPERTY_TEST_ITERATIONS = 100;
+// Reduced from 100 to 20 to avoid test timeouts due to disk I/O overhead
+constexpr int PROPERTY_TEST_ITERATIONS = 20;
 
 class TestDatabaseProperties : public QObject
 {

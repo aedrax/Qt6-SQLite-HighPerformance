@@ -49,9 +49,16 @@ DataGenerator::~DataGenerator()
 {
     cancel();
     if (m_thread) {
-        m_thread->quit();
-        m_thread->wait();
-        delete m_thread;
+        if (m_thread->isRunning()) {
+            m_thread->quit();
+            if (!m_thread->wait(5000)) {
+                // Force terminate if thread doesn't respond
+                m_thread->terminate();
+                m_thread->wait();
+            }
+        }
+        // Don't delete the thread here - it's set to deleteLater on finished
+        m_thread = nullptr;
     }
 }
 

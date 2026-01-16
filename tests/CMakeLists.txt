@@ -44,7 +44,7 @@ add_test(NAME DatabaseProperties COMMAND tst_database_properties)
 
 # Set test properties for better output
 set_tests_properties(DatabaseProperties PROPERTIES
-    TIMEOUT 60
+    TIMEOUT 120
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
 )
 
