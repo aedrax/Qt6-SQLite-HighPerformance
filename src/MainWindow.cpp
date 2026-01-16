@@ -84,7 +84,12 @@ void MainWindow::setupUi()
     m_tableView->setAlternatingRowColors(true);
     m_tableView->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_tableView->setSelectionMode(QAbstractItemView::SingleSelection);
+    
+    // Enable sorting with visual indicator
     m_tableView->setSortingEnabled(true);
+    m_tableView->horizontalHeader()->setSortIndicatorShown(true);
+    m_tableView->horizontalHeader()->setSectionsClickable(true);
+    
     m_tableView->horizontalHeader()->setStretchLastSection(true);
     m_tableView->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
     m_tableView->verticalHeader()->setVisible(false);
@@ -122,11 +127,17 @@ void MainWindow::setupModel()
     m_model->setHeaderData(6, Qt::Horizontal, tr("Created At"));
     m_model->setHeaderData(7, Qt::Horizontal, tr("Updated At"));
     
+    // Set default sort order (by ID ascending) - SQL-side sorting
+    m_model->setSort(0, Qt::AscendingOrder);
+    
     // Select data (lazy-loading handled by Qt automatically)
     m_model->select();
     
     // Set model on view
     m_tableView->setModel(m_model);
+    
+    // Set initial sort indicator to match model's default sort
+    m_tableView->horizontalHeader()->setSortIndicator(0, Qt::AscendingOrder);
     
     // Set reasonable column widths
     m_tableView->setColumnWidth(0, 80);   // ID
