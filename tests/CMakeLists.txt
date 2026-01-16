@@ -73,3 +73,28 @@ set_tests_properties(GeneratorProperties PROPERTIES
     TIMEOUT 120
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
 )
+
+
+# Property tests for Model/View behavior
+add_executable(tst_model_properties
+    property/tst_model_properties.cpp
+    ${DB_SOURCES}
+    ${CMAKE_SOURCE_DIR}/resources/resources.qrc
+)
+
+target_include_directories(tst_model_properties PRIVATE ${TEST_INCLUDE_DIRS})
+
+target_link_libraries(tst_model_properties PRIVATE
+    Qt6::Core
+    Qt6::Sql
+    Qt6::Test
+)
+
+# Add test to CTest
+add_test(NAME ModelProperties COMMAND tst_model_properties)
+
+# Set test properties for better output
+set_tests_properties(ModelProperties PROPERTIES
+    TIMEOUT 120
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+)
