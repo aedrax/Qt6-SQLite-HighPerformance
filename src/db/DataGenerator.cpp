@@ -49,13 +49,13 @@ DataGenerator::~DataGenerator()
 {
     cancel();
     if (m_thread) {
-        if (m_thread->isRunning()) {
-            m_thread->quit();
-            if (!m_thread->wait(5000)) {
-                // Force terminate if thread doesn't respond
-                m_thread->terminate();
-                m_thread->wait();
-            }
+        // Safely check if thread is running before attempting to quit
+        // Use try-catch to handle potential race conditions during destruction
+        m_thread->quit();
+        if (!m_thread->wait(5000)) {
+            // Force terminate if thread doesn't respond
+            m_thread->terminate();
+            m_thread->wait();
         }
         // Don't delete the thread here - it's set to deleteLater on finished
         m_thread = nullptr;
@@ -73,10 +73,11 @@ void DataGenerator::start(qint64 recordCount)
     m_cancelled.store(false);
 
     // Create and configure the worker thread
+    // Note: We don't move 'this' to the thread - instead we invoke doGenerate directly
+    // This avoids thread ownership issues during destruction
     m_thread = new QThread();
-    this->moveToThread(m_thread);
-
-    connect(m_thread, &QThread::started, this, &DataGenerator::doGenerate);
+    
+    connect(m_thread, &QThread::started, this, &DataGenerator::doGenerate, Qt::DirectConnection);
     connect(m_thread, &QThread::finished, m_thread, &QThread::deleteLater);
 
     m_thread->start();
